@@ -1,0 +1,12 @@
+{
+    "agents": [
+        "phpstorm",
+        "cursor"
+    ],
+    "editors": [
+        "phpstorm",
+        "cursor"
+    ],
+    "guidelines": [],
+    "sail": true
+}
