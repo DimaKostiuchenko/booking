@@ -14,12 +14,13 @@ class BookingOverlapTest extends TestCase
     use RefreshDatabase;
 
     protected Room $room;
+
     protected User $user;
 
     protected function setUp(): void
     {
         parent::setUp();
-        
+
         // Create a test room and user for all tests
         $this->room = Room::create(['name' => 'Test Room']);
         $this->user = User::factory()->create();
@@ -41,18 +42,18 @@ class BookingOverlapTest extends TestCase
         ]);
 
         $response->assertStatus(201)
-                 ->assertJson([
-                     'message' => 'Booking created successfully',
-                 ])
-                 ->assertJsonStructure([
-                     'booking' => [
-                         'id',
-                         'room_id',
-                         'user_id',
-                         'start_time',
-                         'end_time',
-                     ],
-                 ]);
+            ->assertJson([
+                'message' => 'Booking created successfully',
+            ])
+            ->assertJsonStructure([
+                'booking' => [
+                    'id',
+                    'room_id',
+                    'user_id',
+                    'start_time',
+                    'end_time',
+                ],
+            ]);
 
         $this->assertDatabaseHas('bookings', [
             'room_id' => $this->room->id,
@@ -65,33 +66,30 @@ class BookingOverlapTest extends TestCase
      */
     public function test_booking_is_rejected_when_times_overlap(): void
     {
-        // Create an existing booking from 14:00 to 15:00
-        $baseDate = Carbon::tomorrow()->setTime(14, 0);
-        $existingStart = $baseDate->copy()->format('Y-m-d H:i:s');
-        $existingEnd = $baseDate->copy()->addHour()->format('Y-m-d H:i:s');
 
-        Booking::create([
-            'room_id' => $this->room->id,
+        $baseTime = Carbon::tomorrow()->setTime(14, 0);
+
+        $this->room->bookings()->create([
             'user_id' => $this->user->id,
-            'start_time' => $existingStart,
-            'end_time' => $existingEnd,
+            'start_time' => $baseTime,
+            'end_time' => $baseTime->copy()->addHour(),
         ]);
 
-        // Try to book from 14:30 to 15:30 (overlaps with existing)
-        $newStart = $baseDate->copy()->addMinutes(30)->format('Y-m-d H:i:s');
-        $newEnd = $baseDate->copy()->addHours(1)->addMinutes(30)->format('Y-m-d H:i:s');
-
-        $response = $this->postJson('/api/book', [
+        $payload = [
             'room_id' => $this->room->id,
             'user_id' => $this->user->id,
-            'start_time' => $newStart,
-            'end_time' => $newEnd,
-        ]);
+            'start_time' => $baseTime->copy()->addMinutes(30),
+            'end_time' => $baseTime->copy()->addMinutes(90),
+        ];
+
+        $response = $this->postJson('/api/book', $payload);
 
         $response->assertStatus(409)
-                 ->assertJson([
-                     'message' => 'Room is already booked for the specified time slot',
-                 ]);
+            ->assertJson([
+                'message' => 'Room is already booked for the specified time slot',
+            ]);
+
+        $this->assertDatabaseCount('bookings', 1);
     }
 
     /**
@@ -249,5 +247,43 @@ class BookingOverlapTest extends TestCase
         ]);
 
         $response->assertStatus(201);
+    }
+
+    /**
+     * Test that booking end time must be after start time.
+     */
+    public function test_booking_is_rejected_when_end_time_is_before_start_time(): void
+    {
+        $startTime = now()->addHours(2)->format('Y-m-d H:i:s');
+        $endTime = now()->addHours(1)->format('Y-m-d H:i:s');
+
+        $response = $this->postJson('/api/book', [
+            'room_id' => $this->room->id,
+            'user_id' => $this->user->id,
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['end_time']);
+    }
+
+    /**
+     * Test that booking start time must not be in the past.
+     */
+    public function test_booking_is_rejected_when_start_time_is_in_the_past(): void
+    {
+        $startTime = now()->subHour()->format('Y-m-d H:i:s');
+        $endTime = now()->addHour()->format('Y-m-d H:i:s');
+
+        $response = $this->postJson('/api/book', [
+            'room_id' => $this->room->id,
+            'user_id' => $this->user->id,
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['start_time']);
     }
 }

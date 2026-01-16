@@ -19,7 +19,6 @@ return new class extends Migration
             $table->dateTime('end_time');
             $table->timestamps();
 
-            // Indexes for efficient conflict queries
             $table->index(['room_id', 'start_time', 'end_time']);
         });
     }

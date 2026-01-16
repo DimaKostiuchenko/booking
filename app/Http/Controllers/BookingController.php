@@ -2,65 +2,40 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CreateBooking;
 use App\Http\Requests\BookRoomRequest;
 use App\Http\Resources\BookingResource;
-use App\Models\Booking;
-use App\Models\Room;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use LogicException;
 
 class BookingController extends Controller
 {
     /**
-     * Store a new booking.
+     * Handles the creation and storage of a new booking.
+     *
+     * @param  BookRoomRequest  $request  The validated request data for booking a room.
+     * @param  CreateBooking  $createBooking  The service responsible for creating the booking.
+     * @return JsonResponse A JSON response containing the success message and booking details,
+     *                      or an error message and status code in case of failure.
+     *
+     * @throws LogicException If there is a logical issue during the booking process.
      */
-    public function store(BookRoomRequest $request): JsonResponse
+    public function store(BookRoomRequest $request, CreateBooking $createBooking): JsonResponse
     {
         $validated = $request->validated();
 
-        $roomId = $validated['room_id'];
-        $userId = $validated['user_id'];
-        $startTime = $validated['start_time'];
-        $endTime = $validated['end_time'];
-
-        // Check if room exists (already validated by request, but double-check for safety)
-        $room = Room::find($roomId);
-        if (! $room) {
+        try {
+            $booking = $createBooking->handle(
+                $validated['room_id'],
+                $validated['user_id'],
+                $validated['start_time'],
+                $validated['end_time'],
+            );
+        } catch (LogicException $exception) {
             return response()->json([
-                'message' => 'Room not found',
-            ], 404);
-        }
-
-        // Check if user exists (already validated by request, but double-check for safety)
-        $user = User::find($userId);
-        if (! $user) {
-            return response()->json([
-                'message' => 'User not found',
-            ], 404);
-        }
-
-        // Check for overlapping bookings
-        // A booking overlaps if: start_time < new_end_time AND end_time > new_start_time
-        $hasConflict = Booking::where('room_id', $roomId)
-            ->where(function ($query) use ($startTime, $endTime) {
-                $query->where('start_time', '<', $endTime)
-                      ->where('end_time', '>', $startTime);
-            })
-            ->exists();
-
-        if ($hasConflict) {
-            return response()->json([
-                'message' => 'Room is already booked for the specified time slot',
+                'message' => $exception->getMessage(),
             ], 409);
         }
-
-        // Create the booking
-        $booking = Booking::create([
-            'room_id' => $roomId,
-            'user_id' => $userId,
-            'start_time' => $startTime,
-            'end_time' => $endTime,
-        ]);
 
         return response()->json([
             'message' => 'Booking created successfully',
