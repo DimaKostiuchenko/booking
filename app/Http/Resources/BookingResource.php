@@ -10,8 +10,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * @property int $id
  * @property int $room_id
- * @property Carbon $start_time <-- This tells PHPStan it is an object
- * @property Carbon $end_time <-- This tells PHPStan it is an object
+ * @property Carbon $start_time
+ * @property Carbon $end_time
  *
  * @mixin Booking
  */
@@ -31,7 +31,6 @@ class BookingResource extends JsonResource
             'start_time' => $this->start_time->toDateTimeString(),
             'end_time' => $this->end_time->toDateTimeString(),
             'created_at' => $this->created_at,
-
         ];
     }
 }

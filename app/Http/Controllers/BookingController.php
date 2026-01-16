@@ -22,24 +22,24 @@ class BookingController extends Controller
      */
     public function store(BookRoomRequest $request, CreateBooking $createBooking): JsonResponse
     {
-        $validated = $request->validated();
-
         try {
             $booking = $createBooking->handle(
-                $validated['room_id'],
-                $validated['user_id'],
-                $validated['start_time'],
-                $validated['end_time'],
+                $request->validated('room_id'),
+                $request->validated('user_id'),
+                $request->validated('start_time'),
+                $request->validated('end_time'),
             );
+
+            return response()->json([
+                'message' => 'Booking created successfully',
+                'booking' => new BookingResource($booking),
+            ], 201);
+
         } catch (LogicException $exception) {
             return response()->json([
                 'message' => $exception->getMessage(),
             ], 409);
         }
 
-        return response()->json([
-            'message' => 'Booking created successfully',
-            'booking' => new BookingResource($booking),
-        ], 201);
     }
 }

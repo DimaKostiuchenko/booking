@@ -24,8 +24,8 @@ class BookRoomRequest extends FormRequest
         return [
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
             'user_id' => ['required', 'integer', 'exists:users,id'],
-            'start_time' => ['required', 'date', 'date_format:Y-m-d H:i:s', 'after_or_equal:now', 'before:end_time'],
-            'end_time' => ['required', 'date', 'date_format:Y-m-d H:i:s', 'after:start_time'],
+            'start_time' => ['required', 'date', 'after_or_equal:now', 'before:end_time'],
+            'end_time' => ['required', 'date', 'after:start_time'],
         ];
     }
 }
